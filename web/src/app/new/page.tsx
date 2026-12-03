@@ -94,7 +94,10 @@ export default function NewTab() {
       return;
     }
     if (total <= 0n || rows.length === 0) return;
-    const parts = splitEvenly(total, rows.length);
+    // Split in cents so shares read like money (10.00 / 3 → 3.34, 3.33, 3.33); any sub-cent rest goes to the first share.
+    const unit = 10n ** BigInt(Math.max(token.decimals - 2, 0));
+    const parts = splitEvenly(total / unit, rows.length).map((c) => c * unit);
+    parts[0] += total % unit;
     setRows((r) => r.map((row, i) => ({ ...row, amount: money(parts[i], token.decimals).replace(/,/g, "") })));
   }
 
