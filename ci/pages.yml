@@ -1,0 +1,52 @@
+name: Pages
+
+# Static build of the web app on GitHub Pages. Reads the contract address from repository
+# variables (Settings → Secrets and variables → Actions → Variables): TABSPLIT_AEVUM,
+# DEPLOY_BLOCK_AEVUM, and optionally RELAY_URL (a hosted relayer; gasless is off without one).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Static export
+        env:
+          NEXT_PUBLIC_NETWORKS: aevum
+          NEXT_PUBLIC_TABSPLIT_AEVUM: ${{ vars.TABSPLIT_AEVUM }}
+          NEXT_PUBLIC_DEPLOY_BLOCK_AEVUM: ${{ vars.DEPLOY_BLOCK_AEVUM }}
+          NEXT_PUBLIC_RELAY_URL: ${{ vars.RELAY_URL || 'off' }}
+          NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}
+          NEXT_PUBLIC_REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: pnpm --filter web export:static
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/out
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
